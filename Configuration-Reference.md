@@ -86,6 +86,8 @@ Default providers: `openrouter` (models), `kma` (Korea Meteorological Administra
 
 After an upgrade, a committed provider or HTTP tool address that the stricter URL policy rejects does not stop the daemon. Masamong disables that provider or tool, logs the rejected setting and shows an attention item in `doctor`. Correct the address before enabling it again. New settings remain subject to the strict URL check and are rejected until valid.
 
+Going back to an older version does not stop the daemon either. A setting, a built-in tool, a model role or a provider of a `kind` that only the newer version knows is left out, and the log and `doctor` name it. It is used again after the next update, unless you save settings with the older version before that. Without such a provider, a web search asks the next one in `web_search.order`, or none if the order names no other, and a model role goes on with its first fallback; one without a fallback counts as not set. Any other new choice for a setting that both versions know is not left out, such as a new value of `web_search.fetch`: the older version does not start with it, so change it before you go back. A file or a change with a setting the running version does not know is still rejected.
+
 The adapter handles what differs between host kinds:
 
 | | OpenRouter | OpenAI | Gemini | CometAPI | NanoGPT |
@@ -127,14 +129,15 @@ A model per role. Roles: `response`, `planner`, `summary`, `embed`, `rerank`, `i
 | `dimensions` | Embedding dimensions (`embed` only). Default `1024`; `0` = the model's full width |
 | `price_in_per_mtok`, `price_out_per_mtok` | USD per million tokens, used when the provider reports no cost |
 | `timeout_seconds` | Time limit for one call. 0 = default (`planner` 30, `response` 90, `vision` 30, any other role 60), otherwise 5–600. Past it, or on an empty reply, the other chat model takes over. Console: **Connections → Models → prices** |
-| `effort` | The chat roles (`response`, `planner`, `summary`, `vision`). How long a reasoning model thinks before it answers: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Empty = `low`. Precedence is below the table. Console: **Connections → Models → prices** |
+| `effort` | The chat roles (`response`, `planner`, `summary`, `vision`). How long a reasoning model thinks before it answers: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Empty = `low` (`summary`: `none`). Precedence is below the table. Console: **Connections → Models → prices** |
 | `fallbacks` | The chat roles. Up to 3 models (`provider`, `model`, optional `price_in_per_mtok`, `price_out_per_mtok`, `timeout_seconds`, `effort`) asked in order when the role's model fails. A fallback's `effort` replaces the role's on that model; empty keeps the role's. Console: **Connections → Models → Fallbacks** |
 
 **Thinking effort, in order of precedence:**
 
 1. A call of the role asks for the role's `effort` (empty: `low`). A fallback with its own `effort` asks for that instead.
-2. Calls the code makes thinking-free on purpose ask for `none` while the role's `effort` is empty: the name-call, reference and follow-up checks of the planner, the one-line memory summary and summary-role write-ups, and fortunes. They stop at a short output limit that thinking would use up. Once the role's `effort` is set, these calls think too, at most at `low`, and get extra output room for the thinking. The summary role's own `effort` is the level of its job and applies as set. A fallback without its own `effort` follows the same rules for the role it answers.
-3. The level is then fitted to the host and model. A model whose list says it does not reason gets no field. A level the list says the model lacks becomes the nearest level below (a clamp is logged once). `xhigh` and `max` become `high` on Gemini and on hosts that refuse them (learned after one refusal). OpenAI and OpenRouter take `xhigh`, and `max` becomes `xhigh` there.
+2. Calls the code makes thinking-free on purpose ask for `none` while the role's `effort` is empty: the name-call, reference and follow-up checks of the planner, the summary role's work (summaries on request, room episodes, person memory, the scene details of pictures), and fortunes. They stop at a short output limit that thinking would use up. Once the role's `effort` is set, these calls think too, at most at `low`, and get extra output room for the thinking. The summary role's own `effort` is the level of its job and applies as set. A fallback without its own `effort` follows the same rules for the role it answers.
+3. Two short notes that are written all day (the one-line summary of a piece of conversation and the room state) follow no role's `effort`: they ask for `memory.short_notes_effort` (empty: `none`), also when the reply model writes them or a fallback that has its own `effort`.
+4. The level is then fitted to the host and model. A model whose list says it does not reason gets no field. A level the list says the model lacks becomes the nearest level below (a clamp is logged once). `xhigh` and `max` become `high` on Gemini and on hosts that refuse them (learned after one refusal). OpenAI and OpenRouter take `xhigh`, and `max` becomes `xhigh` there.
 
 What the console shows comes from the model lists: **Thinks** or **No thinking** when the list says (Anthropic's capabilities, OpenRouter's `supported_parameters`, NanoGPT's detailed list, Gemini's native list), **Not known** otherwise (OpenAI's list, CometAPI). Levels a model does not take are greyed out. A model that thinks with a fixed budget (Claude Haiku 4.5) has no effort field, but `low` and up are budgets of their own, so every level can be picked.
 
@@ -173,7 +176,7 @@ Model calls reserve the call count at their start and add cost at completion. Wi
 | `summaries` | `true` | Snippet summaries (most of the cost) |
 | `message_vectors` | `true` (on when unset) | **Message-level search.** Also embeds each eligible message of a closed snippet on its own (at least 6 letters or numbers; laughter, emoji and punctuation do not count) and adds the closest messages' snippets as one more search source, so a one-line fact inside a long snippet is found. MRL models store up to 512 dimensions per message, about 0.5 KB of int8 vector payload plus memory; models outside the MRL catalog use the installation's actual leaf width (full width when no explicit width is set) and may use more. The message space contains the actual numeric width; changed leaf widths trigger re-embedding, and messages wait until a leaf width is known. Vectors are not duplicated in the embedding cache; only messages with at least 6 letters or numbers are embedded, roughly a third to 60% of a real history. On by default after measurement (R@5 on the no-answer questions 65% to 75%, flow questions unchanged, under one cent of indexing cost for 30,000 to 40,000 messages). Set `false` to turn it off; while off, search is unchanged. Nothing is embedded at the moment you update. A width change is rebuilt on the next index pass, block prepare or `memory reindex`, within `index_budget_usd`; while rebuilding, search has fewer `message_dense` candidates, like message vectors were partly off (the doctor shows `pending_messages:N` and the width). Before turning it back on, the console estimates messages, tokens, cost, time and vector payload size ([Memory blocks](https://github.com/kim0040/masamong2/wiki/Memory-Blocks)) |
 | `naive_timezone` | `Asia/Seoul` | Time zone for times without one (KakaoTalk) |
-| `index_budget_usd` | `"1.00"` | Approximate cost cap of one background indexing run: once it is spent, no new paid call starts (calls already sent can add a little more) |
+| `index_budget_usd` | `"1.00"` | Approximate cost cap of background indexing in 24 hours: once it is spent, no new paid call starts (calls already sent can add a little more) and it goes on within 24 hours. `"0"` means no cap. For block preparation and `memory reindex` it is the default budget of one run. When history older than two weeks piles up at once, background indexing leaves it alone whatever the cap and tells the operator ([Memory Blocks](Memory-Blocks.md)) |
 | `turn_budget_usd` | `"0.05"` | Rerank headroom for one conversation turn |
 | `index_interval_min` | `10` | Background indexing interval (minutes) |
 | `index_workers` | `8` | Embedding and summary requests one indexing pass sends at once (1–256). Lower it if the embedding host often answers 429; raise it to finish a large first index sooner |
@@ -184,6 +187,7 @@ Model calls reserve the call count at their start and add cost at completion. Wi
 | `backfill_days` | `0` (= 7) | On reconnect, how many days back to fill in messages missed while off. `-1` is off, at most 30 |
 | `backfill_max_messages` | `0` (= 4000) | Most messages read per room in one fill |
 | `derived_budget_usd` | `"3.00"` | Monthly cost cap of background room memory (episodes and room state). `"0"` stops it |
+| `short_notes_effort` | `none` | How much the model thinks when it writes the one-line summary of a piece of conversation and the room state (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). These short notes are written all day, so they do not follow `models.summary.effort`. Changing it makes no summary and no embedding again. Console: **Connections → Models**, the summary model's row |
 | `day_boundary` | `"05:00"` | Where one day's talk ends for room memory (`HH:MM`, `i18n.timezone`): late-night chat stays one day |
 | `episodes` | `on` | `on` · `off`. Replies get up to 3 related room episodes (about 1,200 characters), each with a few of its lines read again as they stand now |
 | `state` | `on` | `on` · `off`. Replies get the room's live topics linked to the speaker's conversation (about 500 characters) |
@@ -255,6 +259,7 @@ Each room's `channels.<id>` entry also holds how a conversation with the bot goe
 | `conversation.thread_follow` | `participants` · `all` | Who the bot answers without a tag in a thread it opened: the person asked, whoever pressed the thread button and anyone who called the bot there, or everyone with `all` (lines aimed at someone else are left alone) |
 | `conversation.thread_idle_close_min` | `0` (= 30) | Minutes of quiet before the bot ends its part in its thread |
 | `conversation.thread_recap` | `plan` · `always` · `off` | A short recap in the parent room when a thread ends: only when a plan or decision came out of it, always, or never |
+| `conversation.reply_length` | `persona` · `short` | `persona`: the length is up to the persona and the model (nothing is added). `short`: one line after the room's rules asks for a sentence or two for small talk and, for a question, the conclusion first and about three sentences; a person who asks for detail still gets it. Not used for the bot's own remarks and scheduled tasks |
 | `conversation.reply_shape` | `bubbles` · `trim` · `plain` | `bubbles`: two or three short paragraphs go out as separate messages a moment apart; a longer reply goes out whole. `trim`: a reply far longer than a chat line shows its first part with a "more" button. `plain`: as written |
 | `conversation.banter` | `off` · `shadow` · `on` | **Experimental.** When someone talks about the bot in fun, one light line or an emoji back. Never for a real complaint; at most 2 lines and 4 emoji an hour; a 👎 stops lines for 2 hours. `shadow` only records what it would have done. Works only in rooms with `respond: mention` and `name_call: addressed`, for a message that says the bot's name without a mention or a reply |
 | `conversation.room_style` | `off` · `on` | **Experimental.** Adds the room's approved style note (how the room talks: length, laughs, slang) to the reply's rules, after the persona. A note is used only after an operator approved it, and stops being used when a message it came from is deleted. People who withdrew "Notes about me" are not counted in the analysis. A thread uses its parent room's setting and its parent room's note |
@@ -309,8 +314,8 @@ guilds:
       "<channel ID>":
         disaster_alerts: "on"
         watch_level:
-          L1052100: 3  # Mokpo
-          L1052500: 1  # Heuksando and Hongdo
+          목포시: 3       # Mokpo
+          흑산도·홍도: 1  # Heuksando and Hongdo
 ```
 
 Each level includes the levels above it in this table.
@@ -323,9 +328,9 @@ Each level includes the levels above it in this table.
 | 4 | Warnings for yellow dust, high seas and strong winds. Advisories for extreme heat, heavy snow, cold waves and typhoons. |
 | 5 | All remaining advisories and warnings. |
 
-Use the exact KMA area code or name. A specific area takes priority over its parent, with the code preferred to the name at each tier. An unmatched area uses level 1. Earthquakes reach every enabled room, regardless of area. Sea areas additionally require `marine: true`. After upgrading, set any desired areas per room. The old global `warning_regions` list is accepted when loading older files and has no effect on delivery.
+Use the exact KMA area name or code. Prefer the name: codes change when KMA merges regions. A specific area takes priority over its parent, with the code preferred to the name at each tier. An unmatched area uses level 1. Earthquakes reach every enabled room, regardless of area. Sea areas additionally require `marine: true`. After upgrading, set any desired areas per room. The old global `warning_regions` list is accepted when loading older files and has no effect on delivery.
 
-The room page in the console shows, for each saved area, whether it matches an area seen in KMA warnings. The bot ships no KMA area list, so an area that has had no warning yet can show as "not seen" even when its name is right. A lift goes only to the rooms that received the issue or upgrade for that level. After upgrading, the first warning check records what is in force as its starting point and announces nothing, and those warnings end without a lift. A room with no area set gets earthquakes only, and no lifts.
+While you type, the room page in the console offers the area names seen in KMA warnings, and it shows for each area whether it matches one of them. If not, it says that the area gets no warnings now and suggests similar ones. Warnings are sent only for an exact name or code. Rooms with an area that matches nothing appear as one item under "Needs attention" on the home page. The operators also get a DM when a known area has a similar name, when the room asks for an area code the bot does not know, or when the bot has already seen many areas. KMA changes codes when it merges areas, so a name is safer than a code. The bot ships no KMA area list, so an area that has had no warning yet can show as unmatched even when its name is right. A lift goes only to the rooms that received the issue or upgrade for that level. After upgrading, the first warning check records what is in force as its starting point and announces nothing, and those warnings end without a lift. A room with no area set gets earthquakes only, and no lifts.
 
 ## personas
 
@@ -344,7 +349,7 @@ personas:
     hidden: true   # hide a built-in; remove the entry to restore it
 ```
 
-`register` picks which built-in set of "still looking" lines a persona's rooms get ([Tools and limits](https://github.com/kim0040/masamong2/wiki/Tools-and-Limits)). Empty means auto: casual for an id that starts with `friendly_`, polite for every other. A persona of your own that speaks casually should set `register: casual`. `wait_lines` (up to 40 lines of up to 120 characters, one line each, no control characters) replaces the built-in sets for that persona, at both stages. Both are set in the console's persona editor. A version before v1.9.0 refuses a config with these two keys, so remove them before going back to one.
+`register` picks how the bot's ready-made lines sound in a persona's rooms: the "still looking" lines, and the ones that say a picture did not come out or the line is full ([Tools and limits](https://github.com/kim0040/masamong2/wiki/Tools-and-Limits)). Empty means auto: casual for an id that starts with `friendly_`, polite for every other. A persona of your own that speaks casually should set `register: casual`. `wait_lines` (up to 40 lines of up to 120 characters, one line each, no control characters) replaces the built-in sets for that persona, at both stages. Both are set in the console's persona editor. A version before v1.9.0 refuses a config with these two keys, so remove them before going back to one.
 
 ## backup
 
@@ -471,7 +476,7 @@ A new version shows under **Maintenance** and in the notifications (info).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `order` | (none) | The order the web search tool uses search services in (provider names). Empty uses the services with keys in the order Tavily → Linkup → Exa → Serper → Brave → TinyFish → Kakao |
+| `order` | (none) | The order the web search tool uses search services in (provider names). Empty uses the services with keys in the order Tavily → Linkup → Exa → Serper → Brave → TinyFish → Kakao. `off` alone: no service is asked. An older version you went back to saves this when it knows none of the services in the list |
 | `read_pages` | `3` (0–10) | Result pages a chat search at standard depth reads for passages. `0`: snippets only. Quick reads none. `/search`, scheduled tasks and the quote's search fallback never read pages |
 | `deep_pages` | `6` (0–10) | The same for a deep search |
 | `fetch` | (auto) | The page reader: `tinyfish`, `jina` or `off`. Empty: TinyFish when it has a key, otherwise Jina Reader. Results that already carry the service's own text need no fetch |

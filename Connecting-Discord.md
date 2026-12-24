@@ -94,11 +94,11 @@ masamong channels configure --guild_id 123456789 --id 987654321 --respond mentio
 | `/notices`, `/notices-register`, `/transfer` | University notices, register for notices, latest transfer-admission notices (subscribing needs consent) |
 | `/remind`, `/reminders` | Reminders in plain language (confirmed with a button), list and cancel |
 | `/privacy` | See, give or withdraw consent for memory, fortunes, notices and chiming in |
-| `/mysettings` | Your weather place, time zone, quiet hours, language |
+| `/mysettings` | Your weather place, time zone, quiet hours, language; `reset` clears what you saved, all of it or one setting |
 | `/mymemory`, `/forgetme` | What the bot remembers about you in this server (only you see the answer), and a preview of it with a confirm button to delete it |
 | `/updates` | What changed in the version the bot runs (only the part that matters to people using it), `previous` for the version before, `subscribe` / `unsubscribe` / `status` for a private message when the bot moves to a new release |
 | `/admin` | Run the bot in this room: pause and resume, reply mode, collecting, chiming in, blocking people in this server (visible to server managers only) |
-| `/status` | Bot status (visible only to you) |
+| `/status` | Whether conversation, memory, weather, search and the other parts work here right now, in words (visible only to you). The bot operator and server managers get the full check instead. `!상태` is posted in the room, so it is always the short form |
 | `/help` | Commands available right now: registered slash commands whose tools are ready, your language's prefix commands only when Message Content Intent and a command prefix are enabled, and the "Rate this reply" menu item |
 
 Turning a tool off removes its slash command from Discord's menu at once.
@@ -156,7 +156,8 @@ Polls made with `/poll` or in conversation ("make a poll for lunch") use Discord
 
 ## 7. How replies behave
 
-- While a reply is being written, Discord shows "typing…"; replies longer than Discord's 2,000-character limit are split at paragraph boundaries.
+- From the moment the bot takes up a message, Discord shows "typing…". It waits 1.5 seconds first, in case the person sends more, and answers those messages together. When only the bot's name was said, it types once it knows that the message was meant for it.
+- Replies longer than Discord's 2,000-character limit are split at paragraph boundaries.
 - The bot never pings people, `@everyone` or `@here`.
 - When a turn is refused for a limit, budget, pause or busy room, the bot sends a **neutral, localized notice** only if the person addressed it; the notice does not disclose a budget or limit. Notices are capped at one per channel per minute and one per person in that channel every five minutes. A room with replies turned off, and a blocked person, get nothing. The reason is in the console's **Conversations** page either way.
 - When a command fails validation (a bad date, a missing field), the card says so in a plain sentence in their language. A command that times out still gets a localized error card when Discord is reachable; permitted operators and server managers also see its error code. Raw technical errors and paths stay in the log.
@@ -182,5 +183,5 @@ The bot can step in with something useful on its own. It is off by default and n
 ## 9. Edits, deletions and catching up
 
 - When someone **edits** a message, memory is updated; when it is **deleted**, it leaves the memory index at once and is excluded from search even before the next indexing run.
-- Conversation that happened while the bot was offline is filled in on reconnect, **up to the last 7 days** (`memory.backfill_days`). The bot does not reply to those late messages.
+- Conversation that happened while the bot was offline is filled in on reconnect, **up to the last 7 days** (`memory.backfill_days`). The bot does not reply to those late messages. A room that could not be read in one go is finished a few minutes later or at the next connection.
 - Messages from people who withdrew memory consent (`/privacy`) are not collected, and what was already stored is deleted. Blocked people only stop getting replies; their messages are still collected to keep the room's context.

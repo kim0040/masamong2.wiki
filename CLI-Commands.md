@@ -4,7 +4,7 @@
 
 One program, `masamong`, manages the service and every feature. Everything the console does can be done from the command line.
 
-`masamong` alone, or `masamong help` (`--help`), lists the common commands and command groups. A mistyped command gets the closest match (`masamong staus` → `masamong status`). With `--output json` or in a pipe it returns the JSON result as before (`help.version`, `ACTION_UNKNOWN`).
+`masamong` alone, or `masamong help` (`--help`), lists the common commands and command groups, through a pipe too. With `--output json` it returns the JSON result instead (`help.version`). A mistyped command gets the closest match (`masamong staus` → `masamong status`); in a pipe or with `--output json` it returns the JSON error `ACTION_UNKNOWN`. None of these opens or creates a data folder, and neither does `masamong version`.
 
 ## Common options
 
@@ -12,8 +12,20 @@ One program, `masamong`, manages the service and every feature. Everything the c
 |---|---|
 | `--data-root DIR` | The data folder to use (picks the instance) |
 | `--output json` | JSON output for scripts; automatic in pipes and with `CI` or `NO_COLOR` set |
-| `--name value` | Command input: the input's name, then its value, e.g. `--dry_run true`, `--guild_id 123` |
+| `--name value` | Command input: the input's name, then its value, e.g. `--dry_run true`, `--guild_id 123`. `--name=value` is the same, and so are `-` and `_` in a name (`--dry-run`). A yes/no input without a value means `true` |
 | `--input-file FILE` | For `masamong tools test` only: read its JSON object from a file; `--input-file -` reads it from standard input |
+
+`masamong <command> --help` lists the options of that command.
+
+### When a command line has a mistake
+
+- A command that changes something or can cost money runs only when its whole line is understood. An option it does not have, a value that does not fit or an option given twice ends with exit code 2 before anything is opened. The error output names the mistake, the nearest option and the options the command takes. So `masamong memory reindex --dry_rum true` never becomes a real run.
+- A command that only reads says which option it ignores and goes on.
+- Every command ends with exit code 2 when there is a word too many (`masamong admin token rotat`), a typing mistake in a common option (`--dataroot`), or no value after `--data-root` or `--output`.
+
+### Lists and objects
+
+An input that is a list takes values with commas between them, or a JSON list: `--rooms kakao:friends,kakao:family` or `--operators '["ID"]'`. An input that is an object takes JSON: `masamong channels configure --guild_id G --id C --watch_level '{"목포시":3}'`. Windows PowerShell 5.1 removes the quotation marks inside; write each of them as `\"` there.
 
 Every command returns the same JSON shape:
 
@@ -43,18 +55,20 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 
 | Command | What it does |
 |---|---|
-| `masamong open` | Start (or reuse) the daemon and open the console in a browser |
-| `masamong start` | Start the daemon only (for servers) |
-| `masamong status` | Running state (service PID and supervisor PID `supervisor_pid`). In maintenance mode JSON includes `maintenance:true` and a one-line `message`; human output shows that same message |
+| `masamong open` | Start (or reuse) the daemon and open the console in a browser. If the service is already starting, it waits until the console answers (up to 10 minutes). On a server reached over SSH it also gives the `masamong connect` command for your own computer |
+| `masamong setup` | First setup without the console; it says which language, time zone and disaster alerts it chose. Without options: English, UTC and disaster alerts off. For example `masamong --locale ko setup --timezone Asia/Seoul --instance name` |
+| `masamong start` | Start the daemon only (for servers). It waits for the console like `open`. When another program holds the configured port it says so, with the port it took instead (`open` and `status` too) |
+| `masamong status` | Running state (service PID and supervisor PID `supervisor_pid`). In maintenance mode JSON includes `maintenance:true` and a one-line `message`; human output shows that same message. While the service is starting or ending and its console does not answer, it says so (in JSON `running:false` with `starting:true` and a one-line `message`) |
 | `masamong restart` | Restart |
-| `masamong stop` | Stop (finishes replies and jobs in progress and waits for the process to end, up to 40 seconds). On Windows it also closes this data folder's tray icon; if the tray cannot close, it warns and still stops the service |
+| `masamong stop` | Stop (finishes replies and jobs in progress and waits for the process to end, up to 40 seconds). On Windows it also closes this data folder's tray icon; if the tray cannot close, it warns and still stops the service. While the service is still starting, it says that it cannot be stopped yet and exits with code 1. A service that runs with its console turned off takes no commands: `stop` says so, also with code 1, and you end it where it was started (its service manager, or `Ctrl+C` in its terminal). `masamong status` and the tray icon show it as running (in JSON `running:true` with `console:false` and no address) |
 | `masamong connect user@host` | Open a remote server's console through an SSH tunnel |
 | `masamong tray` | Menu bar / notification area icon |
-| `masamong autostart on` / `off` | Start at login and boot |
-| `masamong doctor` | Diagnostics (keys, providers, Discord, permissions, storage, time zones). During Discord startup it reports `pending / gateway_connecting` until READY/RESUMED; while the first connection is being retried it includes the attempt count, last error and next try, and permanent failures such as a rejected token stop retrying. Data-folder warnings appear as `data_folder_warnings` and a `data_folder` attention item. Offline, with a restore, reset or update waiting to finish, it shows the maintenance fields below |
+| `masamong autostart on` / `off` | Start at login and boot. On a Linux server where the bot would stop when you log out, it tells you to run `loginctl enable-linger` (`notice` in JSON) |
+| `masamong doctor` | Diagnostics (keys, providers, Discord, permissions, storage, time zones). On a terminal it says what needs attention, the worst first; `--all` adds the table of every check. JSON has every item and the same list as `problems`. During Discord startup it reports `pending / gateway_connecting` until READY/RESUMED; while the first connection is being retried it includes the attempt count, last error and next try, and permanent failures such as a rejected token stop retrying. Data-folder warnings appear as `data_folder_warnings` and a `data_folder` attention item. With a restore, reset or update waiting to finish, it says what happened and lists the commands that can work, each with what it does (in JSON, the maintenance fields below). A restore made while the service was stopped has `waiting_for_start:true` until `masamong start` loads it |
+| `masamong admin open` | Print a link that signs in to the running console once, within 2 minutes. It opens no browser and starts nothing; `masamong open` does both |
 | `masamong admin token` | Print the console sign-in token (the file `admin/web-token` in the data folder) |
 | `masamong admin token rotate` | Issue a new sign-in token and print it. The old token, links that carry it, unused one-time links and every console sign-in stop working at once; the tray icon and other `masamong` commands read the new token by themselves |
-| `masamong version` | Version |
+| `masamong version` | The version of this program (`--version` too). `masamong status` shows the version of the running service |
 | `masamong runtime pause` | Pause replies everywhere (`--paused false` resumes; `--scope guild/channel` for part) |
 | `masamong runtime status` | Runtime state; in maintenance mode it includes `maintenance:true` and a one-line `message` in JSON, or shows that message in human output |
 | `masamong runtime logs` | Recent log lines |
@@ -78,6 +92,7 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 | `channels configure --guild_id G --id C --respond mention ...` | Room policy |
 | `channels view show/attach/detach --guild_id G --channel_id C --block_id B` | Attach memory blocks to a room |
 | `channels permissions --guild_id G --channel_id C` | Check the bot's permissions |
+| `channels why --guild_id G --channel_id C` | Why the bot does not answer in this room (checks the room's settings only, no model call) |
 | `channels invite` | Invite link |
 | `channels ops-log` | Room setting history |
 
@@ -91,6 +106,7 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 | `memory reindex [--dry_run true] [--budget_usd 0.5]` | Indexing |
 | `memory search --guild_id G --channel_id C --query "..."` | Memory search (evidence and scores) |
 | `memory backfill [--guild_id G --channel_id C]` · `memory backfill --status true` | Fill in Discord messages missed while off (last `memory.backfill_days` days) |
+| `memory changes retry` | Try again now what the database refused: edits, deletions and new messages (see below) |
 | `summaries --guild_id G --channel_id C [--refresh true] [--saved true]` | Channel summary (folds in only new messages; `--saved` shows the last one without a model call) |
 | `events --guild_id G --channel_id C [--query "..."]` | Timeline of events (by date; with a question, only related ones) |
 | `messages search --rooms R --query "..."` | Original-text search (free) |
@@ -99,6 +115,8 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 | `turns list` · `turns get --id T` | Conversation records |
 | `trace show --id T` | A turn's diagnostic trace |
 | `eval run` · `eval runs` | Search quality evaluation |
+
+**`memory changes retry`**: an edit or a deletion of a message that the database refused, and a new message it could not store, wait as files. They are tried again by themselves after 1, 5 and 30 minutes and then every hour, and all at once when Masamong starts. While an edit or a deletion waits, the bot stays silent in the rooms of that message, so that it does not repeat words that are gone. `masamong doctor` (`waiting_changes`), the console's Home and a message to the operators tell you about it. Fix the cause first (a full disk or a damaged index, for example; the log says which), then use this command instead of waiting for the next try. It answers within 20 seconds how many were applied (`applied`) and how many still wait (`waiting`). **Try again now** under **Logs & diagnostics → Health check** does the same.
 
 ## Tools
 
@@ -134,8 +152,8 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 |---|---|
 | `providers list` · `providers test` | Provider state and connection test |
 | `models list` · `models select` · `models embed-width` | Models, embedding width (same model: 1024, 2048, 0 = full width) |
-| `usage` | Monthly budget and usage |
-| `stats query` · `stats series` · `dashboard` | Statistics |
+| `usage` · `usage period` · `usage models` | Monthly budget and usage, totals for a period, cost and state of each model by job |
+| `stats query` · `stats series` · `stats weekly` · `stats quality` · `dashboard` | Statistics |
 | `stats export [--from DATE] [--to DATE] --file PATH [--reset-id]` | Write the weekly statistics file to share by hand (see [Statistics](https://github.com/kim0040/masamong2/wiki/Statistics)); nothing is sent |
 
 ## Operations
@@ -145,7 +163,7 @@ The file or input must hold one JSON object. `--input-file` accepts UTF-8 with o
 | `jobs list/get/watch/cancel/retry` | Background jobs |
 | `backup create/list/verify/restore/delete` | Backups |
 | `schedules list` · `schedules run` | Scheduled tasks |
-| `storage status` | Storage (SQLite; `storage migrate` was disabled with TiDB) |
+| `storage status` | Storage: location, rows per table, disk use and free space; `--counts false` skips the rows (SQLite; `storage migrate` was disabled with TiDB) |
 | `migration apply --path V1.db [--confirm true]` | Import the previous bot's personal settings (plan, then import) |
 | `audit` | Audit log |
 | `alerts status` · `alerts test` | Operator alerts (Discord DM): status and a test |
@@ -160,7 +178,8 @@ You normally never run `masamongd` yourself. If a restore, a reset or a program 
 
 | Command | What it does |
 |---|---|
-| `masamongd --version` | Print the version as JSON; opens no data folder |
+| `masamongd --version` (or `version`) | Print the version as JSON; opens no data folder |
+| `masamongd --help` (or `help`) | List the options; opens no data folder. A word or an option it does not know starts nothing and ends with exit code 2 |
 | `masamongd --data-root DIR --maintenance status` (or `doctor`) | Show what is pending without opening the database: `maintenance`, `case`, `operation` (`restore`, `reset` or `update`), `phase`, `completed_targets`, `recovery_commands` (only commands valid for this state), `recovery_requires_stopped_daemon`, and `bot_running` / `schedulers_running` (both false) |
 | `masamongd --data-root DIR --maintenance retry` | Resume the interrupted operation where it stopped |
 | `masamongd --data-root DIR --maintenance rollback` | Put the previous state back: a restore's database, WAL and settings, or a program update's old pair of programs |

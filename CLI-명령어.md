@@ -4,7 +4,7 @@
 
 `masamong` 하나로 서비스 관리와 모든 기능을 다룹니다. 콘솔에서 하는 모든 일은 명령줄로도 할 수 있습니다.
 
-터미널에서 `masamong`만 치거나 `masamong help`(`--help`)를 치면 자주 쓰는 명령과 명령 그룹 목록이 나옵니다. 없는 명령을 치면 가장 비슷한 명령을 알려 줍니다(`masamong staus` → `masamong status`). `--output json`이나 파이프에서는 예전처럼 JSON 결과(`help.version`, `ACTION_UNKNOWN`)를 돌려줍니다.
+`masamong`만 치거나 `masamong help`(`--help`)를 치면 자주 쓰는 명령과 명령 그룹 목록이 나옵니다. 파이프에서도 같습니다. `--output json`을 붙이면 대신 JSON 결과(`help.version`)를 돌려줍니다. 없는 명령을 치면 가장 비슷한 명령을 알려 줍니다(`masamong staus` → `masamong status`). 파이프나 `--output json`에서는 JSON 오류 `ACTION_UNKNOWN`을 돌려줍니다. 이 명령들과 `masamong version`은 데이터 폴더를 열거나 만들지 않습니다.
 
 ## 공통 옵션
 
@@ -12,8 +12,20 @@
 |---|---|
 | `--data-root DIR` | 사용할 데이터 폴더 (인스턴스 선택) |
 | `--output json` | 자동화용 JSON 출력. 파이프·`CI`·`NO_COLOR` 환경에서는 자동으로 JSON |
-| `--name value` | 명령 입력. 이름 자리에는 입력 이름을, 값 자리에는 그 값을 씀: `--dry_run true`, `--guild_id 123` |
+| `--name value` | 명령 입력. 이름 자리에는 입력 이름을, 값 자리에는 그 값을 씀: `--dry_run true`, `--guild_id 123`. `--name=value`로 써도 되고, 이름 속 `-`와 `_`는 같은 뜻(`--dry-run`). 예/아니요 입력은 값을 빼면 `true` |
 | `--input-file FILE` | `masamong tools test` 전용: JSON 객체를 파일에서 읽음. `--input-file -`는 표준 입력에서 읽음 |
+
+`masamong <명령> --help`는 그 명령의 옵션을 보여 줍니다.
+
+### 명령을 잘못 썼을 때
+
+- 무언가를 바꾸거나 비용이 들 수 있는 명령은 줄 전체를 이해했을 때만 실행합니다. 그 명령에 없는 옵션, 맞지 않는 값, 두 번 쓴 옵션이 있으면 아무것도 열지 않고 종료 코드 2로 끝납니다. 오류 출력에 무엇이 잘못됐는지, 가장 비슷한 옵션은 무엇인지, 그 명령이 받는 옵션은 무엇인지 나옵니다. 그래서 `masamong memory reindex --dry_rum true`가 실제 실행으로 바뀌는 일은 없습니다.
+- 읽기만 하는 명령은 어떤 옵션을 무시하는지 알려 주고 그대로 진행합니다.
+- 남는 말이 있거나(`masamong admin token rotat`), 공통 옵션을 잘못 쳤거나(`--dataroot`), `--data-root`나 `--output` 뒤에 값이 없으면 모든 명령이 종료 코드 2로 끝납니다.
+
+### 목록과 객체
+
+목록 입력에는 쉼표로 나눈 값이나 JSON 목록을 씁니다: `--rooms kakao:friends,kakao:family` 또는 `--operators '["ID"]'`. 객체 입력에는 JSON을 씁니다: `masamong channels configure --guild_id G --id C --watch_level '{"목포시":3}'`. Windows PowerShell 5.1은 안쪽 따옴표를 지우므로 거기서는 따옴표마다 `\"`로 쓰세요.
 
 모든 명령은 같은 JSON 구조를 돌려줍니다.
 
@@ -43,18 +55,20 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 
 | 명령 | 하는 일 |
 |---|---|
-| `masamong open` | 데몬을 시작(또는 재사용)하고 브라우저로 콘솔 열기 |
-| `masamong start` | 데몬만 시작 (서버용) |
-| `masamong status` | 실행 상태 (서비스 PID와 감시 프로세스 PID `supervisor_pid`). 유지보수 모드의 JSON에는 `maintenance:true`와 한 줄 `message`가 들어가고, 일반 출력도 같은 문구를 보여 줌 |
+| `masamong open` | 데몬을 시작(또는 재사용)하고 브라우저로 콘솔 열기. 서비스가 이미 시작하는 중이면 콘솔이 답할 때까지 기다림(최대 10분). SSH로 접속한 서버에서 실행하면 내 컴퓨터에서 쓸 `masamong connect` 명령을 함께 알려 줌 |
+| `masamong setup` | 콘솔 없이 처음 설정하고, 고른 언어·시간대·재난 알림을 알려 줌. 옵션이 없으면 영어·UTC에 재난 알림은 꺼짐. 한국어 봇은 `masamong --locale ko setup --timezone Asia/Seoul --instance 이름` |
+| `masamong start` | 데몬만 시작 (서버용). `open`처럼 콘솔이 답할 때까지 기다림. 설정한 포트를 다른 프로그램이 쓰고 있으면 바뀐 포트와 이유를 알려 줌(`open`·`status`도 같음) |
+| `masamong status` | 실행 상태 (서비스 PID와 감시 프로세스 PID `supervisor_pid`). 유지보수 모드의 JSON에는 `maintenance:true`와 한 줄 `message`가 들어가고, 일반 출력도 같은 문구를 보여 줌. 서비스가 시작하거나 끝내는 중이라 콘솔이 답하지 않으면 그렇게 알려 줌(JSON에서는 `running:false`와 함께 `starting:true`와 한 줄 `message`) |
 | `masamong restart` | 재시작 |
-| `masamong stop` | 중지 (진행 중인 답변·작업을 마무리하고 프로세스가 끝날 때까지 기다림, 최대 40초). Windows에서는 이 데이터 폴더의 트레이 아이콘도 닫으며, 트레이를 닫지 못해도 경고를 남기고 서비스는 중지함 |
+| `masamong stop` | 중지 (진행 중인 답변·작업을 마무리하고 프로세스가 끝날 때까지 기다림, 최대 40초). Windows에서는 이 데이터 폴더의 트레이 아이콘도 닫으며, 트레이를 닫지 못해도 경고를 남기고 서비스는 중지함. 서비스가 아직 시작하는 중이면 지금은 끌 수 없다고 알리고 종료 코드 1로 끝남. 콘솔을 꺼 둔 채 실행 중인 서비스는 명령을 받지 못하므로 그렇게 알리고 역시 종료 코드 1로 끝남. 이때는 켠 곳에서 끔(서비스 관리자, 또는 그 터미널에서 `Ctrl+C`). `masamong status`와 트레이 아이콘은 이런 서비스를 실행 중으로 보여 줌(JSON에서는 주소 없이 `running:true`와 `console:false`) |
 | `masamong connect user@host` | 원격 서버의 콘솔을 SSH 터널로 열기 |
 | `masamong tray` | 메뉴 막대·알림 영역 아이콘 |
-| `masamong autostart on` / `off` | 로그인·부팅 시 자동 시작 |
-| `masamong doctor` | 진단 (키, 공급자, Discord, 권한, 저장소, 시간대). Discord 시작 중에는 READY/RESUMED 전까지 `pending / gateway_connecting`을 표시합니다. 첫 연결을 재시도 중이면 시도 횟수·마지막 오류·다음 시각을 보여 주고, 거절된 토큰 같은 영구 오류는 재시도하지 않습니다. 데이터 폴더 문제는 `data_folder_warnings`와 `data_folder` 확인 필요 항목에 나옵니다. 복원·초기화·업데이트가 끝나지 못한 상태에서 오프라인으로 실행하면 아래의 복구 필드를 보여 줍니다 |
+| `masamong autostart on` / `off` | 로그인·부팅 시 자동 시작. 리눅스 서버에서 로그아웃하면 봇이 멈추는 상태면 `loginctl enable-linger`를 실행하라고 알려 줌(JSON에서는 `notice`) |
+| `masamong doctor` | 진단 (키, 공급자, Discord, 권한, 저장소, 시간대). 터미널에서는 확인할 문제를 심각한 것부터 문장으로 보여 주고, `--all`을 붙이면 점검 표 전체도 보여 줍니다. JSON에는 모든 항목과 같은 문제 목록 `problems`가 들어갑니다. Discord 시작 중에는 READY/RESUMED 전까지 `pending / gateway_connecting`을 표시합니다. 첫 연결을 재시도 중이면 시도 횟수·마지막 오류·다음 시각을 보여 주고, 거절된 토큰 같은 영구 오류는 재시도하지 않습니다. 데이터 폴더 문제는 `data_folder_warnings`와 `data_folder` 확인 필요 항목에 나옵니다. 복원·초기화·업데이트가 끝나지 못한 상태에서는 무슨 일이 있었는지와 쓸 수 있는 명령을 하는 일과 함께 보여 줍니다(JSON에서는 아래의 복구 필드). 서비스가 꺼져 있을 때 한 복원은 `masamong start`가 백업을 불러올 때까지 `waiting_for_start:true`로 나옵니다 |
+| `masamong admin open` | 실행 중인 콘솔에 2분 안에 한 번만 로그인할 수 있는 링크 출력. 브라우저를 열거나 마사몽을 켜지는 않습니다(둘 다 하려면 `masamong open`) |
 | `masamong admin token` | 콘솔 로그인 토큰 출력 (데이터 폴더의 `admin/web-token` 파일) |
 | `masamong admin token rotate` | 로그인 토큰을 새로 발급하고 출력. 예전 토큰, 그 토큰이 든 링크, 아직 쓰지 않은 1회용 링크, 콘솔의 모든 로그인이 바로 끊깁니다. 트레이 아이콘과 다른 `masamong` 명령은 새 토큰을 스스로 읽습니다 |
-| `masamong version` | 버전 |
+| `masamong version` | 이 프로그램의 버전(`--version`도 같음). 실행 중인 서비스의 버전은 `masamong status`에 나옴 |
 | `masamong runtime pause` | 모든 채널 답변 일시 중지 (`--paused false`로 재개, `--scope guild/channel`로 일부만) |
 | `masamong runtime status` | 실행 상태. 유지보수 모드의 JSON에는 `maintenance:true`와 한 줄 `message`가 들어가고, 일반 출력도 같은 문구를 보여 줌 |
 | `masamong runtime logs` | 최근 로그 |
@@ -78,6 +92,7 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 | `channels configure --guild_id G --id C --respond mention ...` | 채널 정책 |
 | `channels view show/attach/detach --guild_id G --channel_id C --block_id B` | 채널에 기억 블록 연결 |
 | `channels permissions --guild_id G --channel_id C` | 봇 권한 확인 |
+| `channels why --guild_id G --channel_id C` | 이 방에서 봇이 답하지 않는 이유(방 설정만 확인하며, 모델은 부르지 않음) |
 | `channels invite` | 초대 링크 |
 | `channels ops-log` | 채널 설정 변경 기록 |
 
@@ -91,6 +106,7 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 | `memory reindex [--dry_run true] [--budget_usd 0.5]` | 색인 |
 | `memory search --guild_id G --channel_id C --query "..."` | 기억 검색 (근거·점수) |
 | `memory backfill [--guild_id G --channel_id C]` · `memory backfill --status true` | 꺼져 있던 동안의 Discord 메시지 채우기 (최근 `memory.backfill_days`일) |
+| `memory changes retry` | 데이터베이스가 받지 않은 수정·삭제·새 메시지를 지금 다시 시도 (아래 설명 참고) |
 | `summaries --guild_id G --channel_id C [--refresh true] [--saved true]` | 채널 요약 (새 메시지만 이어서 반영, `--saved`는 모델 호출 없이 마지막 요약만) |
 | `events --guild_id G --channel_id C [--query "..."]` | 사건 연표 (날짜별, 질문하면 관련된 것만) |
 | `messages search --rooms R --query "..."` | 원문 검색 (무료) |
@@ -99,6 +115,8 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 | `turns list` · `turns get --id T` | 대화 기록 |
 | `trace show --id T` | 턴 진단 기록 |
 | `eval run` · `eval runs` | 검색 품질 평가 |
+
+**`memory changes retry`**: 데이터베이스가 받지 않은 메시지 수정·삭제와 저장하지 못한 새 메시지는 파일로 기다립니다. 1분, 5분, 30분 뒤, 그다음부터는 1시간마다 저절로 다시 시도하고, 마사몽을 시작할 때는 모두 한 번에 시도합니다. 수정이나 삭제가 기다리는 동안 봇은 그 메시지가 있는 방에서 답하지 않습니다. 이미 지워진 말을 다시 꺼내지 않기 위해서입니다. 기다리는 변경이 있으면 `masamong doctor`(`waiting_changes`), 콘솔 홈, 운영자에게 가는 메시지로 알려 줍니다. 먼저 원인(가득 찬 디스크, 손상된 색인 등. 로그에 나옵니다)을 고친 다음, 다음 시도를 기다리지 않고 바로 반영하고 싶을 때 이 명령을 쓰세요. 20초 안에 반영한 수(`applied`)와 아직 기다리는 수(`waiting`)를 알려 줍니다. 콘솔 **로그·진단 → 상태 점검**의 **지금 다시 시도**와 같은 일을 합니다.
 
 ## 도구
 
@@ -134,8 +152,8 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 |---|---|
 | `providers list` · `providers test` | 공급자 상태·연결 시험 |
 | `models list` · `models select` · `models embed-width` | 모델, 임베딩 폭(같은 모델에서 1024·2048·0=전체 폭) |
-| `usage` | 월 예산·사용량 |
-| `stats query` · `stats series` · `dashboard` | 통계 |
+| `usage` · `usage period` · `usage models` | 월 예산·사용량, 기간별 합계, 일마다 쓴 모델의 비용과 상태 |
+| `stats query` · `stats series` · `stats weekly` · `stats quality` · `dashboard` | 통계 |
 | `stats export [--from 날짜] [--to 날짜] --file 경로 [--reset-id]` | 직접 나눌 수 있는 주 단위 통계 파일을 씁니다([통계](https://github.com/kim0040/masamong2/wiki/통계) 참고). 어디로도 보내지 않습니다 |
 
 ## 운영
@@ -145,7 +163,7 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 | `jobs list/get/watch/cancel/retry` | 배경 작업 |
 | `backup create/list/verify/restore/delete` | 백업 |
 | `schedules list` · `schedules run` | 예약 작업 |
-| `storage status` | 저장소 (SQLite. `storage migrate`는 TiDB를 끄면서 비활성) |
+| `storage status` | 저장소: 위치, 표별 행 수, 디스크 사용량과 남은 공간. `--counts false`면 행 수를 세지 않습니다 (SQLite. `storage migrate`는 TiDB를 끄면서 비활성) |
 | `migration apply --path V1.db [--confirm true]` | 이전 봇 개인 설정 가져오기 (계획 → 가져오기) |
 | `audit` | 변경 감사 기록 |
 | `alerts status` · `alerts test` | 운영자 알림(Discord DM) 상태와 테스트 발송 |
@@ -160,7 +178,8 @@ echo '{"region":"Seoul"}' | masamong tools test --id weather.query --input-file 
 
 | 명령 | 하는 일 |
 |---|---|
-| `masamongd --version` | 버전을 JSON으로 출력. 데이터 폴더를 열지 않음 |
+| `masamongd --version` (또는 `version`) | 버전을 JSON으로 출력. 데이터 폴더를 열지 않음 |
+| `masamongd --help` (또는 `help`) | 옵션 목록을 보여 줌. 데이터 폴더를 열지 않음. 모르는 단어나 옵션을 쓰면 아무것도 시작하지 않고 종료 코드 2로 끝남 |
 | `masamongd --data-root DIR --maintenance status` (또는 `doctor`) | DB를 열지 않고 걸려 있는 작업을 보여 줌: `maintenance`, `case`, `operation`(`restore`·`reset`·`update`), `phase`, `completed_targets`, 현재 상태에서 쓸 수 있는 `recovery_commands`, `recovery_requires_stopped_daemon`, `bot_running`·`schedulers_running`(둘 다 false) |
 | `masamongd --data-root DIR --maintenance retry` | 끊긴 작업을 멈춘 자리에서 이어서 진행 |
 | `masamongd --data-root DIR --maintenance rollback` | 이전 상태로 되돌림: 복원이면 DB·WAL·설정, 프로그램 업데이트면 이전 프로그램 한 쌍 |

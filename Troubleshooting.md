@@ -6,16 +6,20 @@ When something goes wrong, start with these two commands:
 
 ```bash
 masamong status    # is the background service running?
-masamong doctor    # keys, outside providers, Discord gateway, permissions, storage integrity
+masamong doctor    # what needs attention, the worst first (--all: every check)
 ```
 
 The console's **Home** notifications and **Conversations (`/turns`)** page show how a reply was made, or exactly why a message was skipped.
 
 If the daemon is in maintenance recovery, `masamong status` still reports the process as running (`ready:false` in JSON) and now also includes `maintenance:true` plus a one-line `message`. `masamong runtime status` returns the same maintenance field and message. `masamong doctor` reports maintenance explicitly. `masamong open` opens the recovery page.
 
+After an update or a restore the service can take several minutes to start. If `masamong status` says that it is starting (`starting:true` in JSON), wait: do not end the process by force or start another one. `masamong start` and `masamong open` wait until the console answers. If the start fails, `logs/daemon.log` holds the reason.
+
 ## The bot does not answer
 
-Go through this list in order:
+Start on the room's page: open it under **Servers & rooms** and press **Why no answer?**. It names what keeps the bot silent there (connection, permissions, reply mode, pause, limits and budget, model settings) and links to where each is changed. In a terminal: `masamong channels why --guild_id <server ID> --channel_id <channel ID>`. It checks the room only; why one message got no answer is in **Conversations**.
+
+If that does not explain it, go through this list in order:
 
 | Check | Cause and fix |
 |---|---|
@@ -26,6 +30,7 @@ Go through this list in order:
 | Discord permissions | Under **Servers & rooms → Access**, check the required permissions (View Channel, Send Messages, Embed Links, Read Message History). |
 | Paused | A "Paused" banner at the top means everything is paused; resume it (`masamong runtime pause --paused false`). |
 | Limits or budget | In **Conversations**, a turn result of "limited" or "budget" means a daily limit or the monthly budget was hit; review them under **Costs & limits**. The person who addressed the bot gets a neutral, localized notice that does not disclose the budget or limit. Notices are capped at one per channel per minute and one per person in that channel every five minutes. Rooms where replies are off stay silent. |
+| Edits or deletions not applied | If Home says that edits or deletions of messages "have not reached the database", the database did not take that change, and the bot stays silent only in the rooms of those messages, so that it does not repeat words that were deleted or changed. It tries again by itself. Look for the reason in the log (a full disk, for example), fix it, then press **Try again now** under **Logs & diagnostics → Health check** or run `masamong memory changes retry`. If every room is silent, a record cannot be read: follow section 17 of the [memory operations document](https://github.com/kim0040/masamong2/blob/main/docs/memory-operations.md). |
 | Room queue full | `too many replies waiting in this channel` in the log means a burst in one room ([Concurrency and performance](https://github.com/kim0040/masamong2/wiki/Concurrency-and-Performance)). |
 | Model API errors | Look for provider errors (401 Unauthorized, 429 rate limit, …) in the turn details, and check the key under **Connections → Models**. In the console's API a missing or refused key, or a provider that is not connected, is answered as HTTP 424 (not 502, which stays for a provider that really failed to answer). |
 
@@ -66,7 +71,7 @@ In **Conversations**, look at each step's time (planner, tools, memory search, r
 
 - If `masamong open` does not open a browser, copy the one-time link printed in the terminal into a browser.
 - For a remote server, run `masamong connect user@host` on your computer. If `masamong` is not on the server's standard PATH, give its full path with `--remote_command`. A separate SSH key file, opening it with `ssh` alone, and a fix for each error message are in [Admin console › Opening the console of a remote server](https://github.com/kim0040/masamong2/wiki/Admin-Console).
-- If the interface does not render, the light page `http://127.0.0.1:8787/lite` still offers status and restart.
+- If the interface does not render, the light page `http://127.0.0.1:8787/lite` still says what needs attention and whether Discord and the chat model are there, and can pause replies or restart the service.
 - If port 8787 is taken, the service takes a free local port by itself (a warning in the log says so) and `masamong open` finds it; the address is also in `daemon.json` in the data folder. To pin a port, set `admin.web.bind` to another local one (e.g. `127.0.0.1:8790`).
 - If the console asks you to sign in again (after "Log out", or when the session ended), its sign-in screen shows the command to run for your system: `masamong open` in bash or zsh, or `& "C:\...\masamong.exe" open` for PowerShell with a `cmd.exe` form beside it. The token itself is the file `admin/web-token` in the data folder (`%APPDATA%\Masamong\admin\web-token` on Windows; `masamong admin token` prints it). The light `/lite` page signs in with a form that sends the token in the request body, not in the address, so it stays out of the browser history and logs.
 
