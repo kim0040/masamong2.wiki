@@ -11,7 +11,7 @@ Masamong's tools (weather, stocks and FX, web search, polls, memory search and m
 | `memory.search` | automatic | — | None (embeddings use the model key) |
 | `weather.query` | yes | `!날씨`, `/weather` | Korea: KMA `MASAMONG_KMA_KEY` (falls back to Open-Meteo without it, or when KMA does not answer within seconds); elsewhere: no key |
 | `disasters.query` | yes | `!특보`, `/alerts` | Korea only. KMA key. The automatic **disaster alerts** that post without being asked are described below |
-| `places.search` | yes | `!장소`, `/places` | Korea only. Kakao REST key (the same one as Kakao search). Finds restaurants, cafes and shops on Kakao Map with name, address, phone and map link. "places near me" with no area makes it ask where |
+| `places.search` | yes | `!장소`, `/places` | Korea only. Kakao REST key (the same one as Kakao search). Finds restaurants, cafes and shops on Kakao Map with name, address, phone and map link. "places near me" with no area makes it ask where. When the map does not know the name, it says that the results were found with fewer words, and a conversation about one particular shop or event looks on the web once more |
 | `activity.ranking` (top talkers) | yes | `!랭킹`, `/ranking` | None. Who sent the most messages in this room (today, this week, this month, all time). Counts only; no message text is stored for it |
 | `finance.quote` | yes | `!시세`, `/quote` | Finnhub `MASAMONG_FINNHUB_KEY`. Korean stocks and indexes the free plan lacks are answered from a web search, which the reply says |
 | `finance.fx` | yes | `!환율`, `/fx` | Optional (`MASAMONG_EXCHANGERATE_KEY`) |
@@ -213,7 +213,7 @@ When a tool's limit is reached, the bot says so politely in the user's language.
 | `limits.monthly_budget_usd` | Replies pause when this month's effective model spend passes it (default $10.00). Use **Costs & limits** or `masamong usage reset` to start the count from now; undo is available this month. Daily history and provider usage or key limits stay unchanged, and the count resets automatically next month |
 | `limits.max_concurrent_turns` | Replies generated at the same time (default 8) — [Concurrency and performance](https://github.com/kim0040/masamong2/wiki/Concurrency-and-Performance) |
 | `providers.<id>.daily_limit` | Requests per day to one outside provider |
-| `memory.turn_budget_usd` | Memory search / rerank budget for one turn |
+| `memory.turn_budget_usd` | Memories are reranked only while $0.005 of this is left after what the turn has spent so far |
 | `memory.index_budget_usd` | Budget for background indexing in 24 hours |
 
 > [!TIP]
