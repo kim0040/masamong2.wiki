@@ -26,6 +26,45 @@ Masamong's tools (weather, stocks and FX, web search, polls, memory search and m
 | `fortune.query`, `fortune.subscribe` | — | `!운세`, `/fortune`, `!운세등록`, `!이번달운세`, `!올해운세`, `!구독`, `/zodiac` | Uses the model key. **Needs fortune consent.** Public rooms get a three-line summary; the detailed reading goes privately (DM or a message only you see). The morning briefing is prepared ahead and sent at each person's chosen time |
 | `notices.status`, `notices.subscribe`, `transfer.recent` | — | `!공지`, `/notices`, `!공지등록`, `!편입`, `/transfer` | Korea only (Korean universities). None (reads public university pages). **Subscribing needs consent** (just listing recent notices does not). A daily DM briefing of new notices |
 
+## Keys for Korean weather, places and web search
+
+Some tools ask an outside service, and that service gives you a key (a long password). Put each key into the console: open **Connections**, find the service's card, press **Add key**, paste the key and save. The console tests it right away; **Test** asks again. Without these keys the bot still talks, and Korean weather comes from Open-Meteo.
+
+### Korea Meteorological Administration (KMA)
+
+Korean weather, weather warnings and earthquakes. Free, 10,000 calls a day. The site is in Korean.
+
+1. Sign up at <https://apihub.kma.go.kr> and confirm your mobile number (required). A key from data.go.kr does **not** work here.
+2. Apply (**활용신청**) for each of these three:
+   - 예특보 → 단기예보 → **초단기실황조회** (`getUltraSrtNcst`): current weather
+   - 예특보 → 특보 → **특보현황 조회** (`wrn_now_data`): weather warnings
+   - 지진/화산 → **지진통보문조회** (`getEqkMsg`): earthquakes
+3. Copy your key (**인증키**) from **마이페이지**.
+4. In the console add it on the **KMA API Hub** card.
+
+The test asks all three. If one is missing it says "The key works, but this is not applied for yet: …" and names it. Apply for that one and press **Test** again. Warnings and earthquakes need this key; Open-Meteo does not have them.
+
+### Kakao
+
+Places (restaurants, cafes, shops) and Daum web search.
+
+1. Sign in at <https://developers.kakao.com> and make an app.
+2. Copy the app's **REST API key**.
+3. For places, turn on **카카오맵 → 사용 설정** (ON) in the same app. Only the first app of an account that turns it on has a free quota.
+4. In the console add the key on the **Kakao (Daum web search)** card.
+
+The test asks both. If the map is off it says "Web search works. To find places, turn on Kakao Map …".
+
+### Web search
+
+One of these services is enough. Some let you start free; how much, and what it costs after that, is on their price pages.
+
+1. Choose a service and make an account: [Tavily](https://app.tavily.com/home), [Linkup](https://app.linkup.so/api-keys), [Exa](https://dashboard.exa.ai/api-keys), [Serper](https://serper.dev/api-keys), [Brave](https://api-dashboard.search.brave.com/app/keys), [TinyFish](https://agent.tinyfish.ai/api-keys) or Kakao (above).
+2. Make a key on that page and copy it.
+3. In the console add it on that service's card under **Connections → Web search & links**.
+
+## More about some of the tools
+
 ### Web search depth, pages and cost
 
 The model picks a **depth** for each `search.web` call: `quick` only when one current value (a price, the weather, a score, a date) is all that is needed; `standard` (the default) for ordinary questions; `deep` for summaries, comparisons, "why" or "how did it happen" questions with several sides, "in detail" or "look further" requests, and a follow-up saying the last answer was thin. A deep search may also pass 1–3 reworded `queries`; they run at the same service as the main query (a service that needs a request for each runs 2 of them). Services stay alternatives in `web_search.order`: the first that answers is the answer, and results of different services are never mixed.
@@ -79,7 +118,7 @@ In PowerShell, save the JSON to a file and use `--input-file query.json` ([CLI c
 - **Repeating**: "every day at 8am remind me to take my pill", "every Monday and Wednesday 9am standup", "on the 31st of each month", "every 6 hours". The rules are daily, weekly on chosen weekdays, monthly on a day (a shorter month uses its last day) and every N hours (1–48), each with an optional end (`until` date or a number of times). The same confirmation as a one-time reminder applies, and the card states the repetition ("Every day at 08:00"). In Discord the time given to `/remind` can say it: "every weekday at 7am", "every mon, wed and fri at 7pm", "every month on the 25th", "every day at 9am until december 31". There is also an optional `repeat` choice (daily, weekly, monthly; the weekday or day then comes from the time you give). A repetition outside the rules ("every 3 days", "every other friday") is asked again, never turned into a single reminder.
 - **Words for a time**: everyday ones work: "in an hour and a half", "half past 3", "12 at night" (the midnight that ends the day), "friday next week", "the 30th next month", "the end of the month", "this time tomorrow". "10 minutes before my 3pm meeting" is 2:50 pm. A clock time that does not say am or pm gives two times to pick from. Words in another language than the server's default are read too.
 - **Times**: computed on the wall clock of the reminder's own time zone, so 08:00 stays 08:00 across a daylight-saving change. Each occurrence is sent at most once: the next one is scheduled in the same step that takes the current one, so a stop in the middle can neither send it twice nor end the series (an occurrence cut off mid-send is marked unknown and the series goes on). After downtime (or when `grace_min` is longer than the interval) only the newest occurrence still inside `grace_min` is sent; older ones are skipped, never sent in a burst. The last occurrence of a series is retried up to three times when Discord refuses it, like a one-time reminder. DMs still wait for quiet hours to end.
-- **Managing**: cancelling, pausing and resuming apply to the whole series: `/reminders` (Cancel / Pause / Resume buttons) for the person, **Rooms → room → Reminders** and **People → person** in the console for the operator. Changing the time of a series keeps its rule and asks for confirmation again.
+- **Managing**: cancelling, pausing and resuming apply to the whole series: `/reminders` (Cancel / Pause / Resume buttons) for the person, the **Reminders** card on the room's page (**Activity** tab) and in the person's window (**People & access**) in the console for the operator. Changing the time of a series keeps its rule and asks for confirmation again.
 - **Reminders that did not come**: when the bot was offline, the DMs were closed or Discord did not accept the message, the reminder stays at the end of `/reminders` for 7 days with the reason (at most five). When the DMs were closed, one line a day in the room where it was asked for says so, without the reminder's text and without mentioning anyone.
 - **The confirmation card**: only the person who asked can press its buttons, and a card the whole room sees says whose it is. Once the reminder is set or cancelled the card says so and has no buttons left. Asked for in a room, a reminder can go to a DM or to that channel, from the slash command `/remind` as well. The times on the card are shown in the reader's own time zone, with how far off they are.
 - **Limits** (`tools.reminders.propose.defaults`): `max_repeating` (10 repeating reminders per person), `max_repeating_room` (30 per channel), in addition to `max_active` (20), `max_days` (366), `grace_min` (30).
@@ -89,11 +128,11 @@ In PowerShell, save the JSON to a file and use `--input-file query.json` ([CLI c
 
 Like the previous bot, it posts earthquakes and weather warnings **on its own**. It covers Korea only and needs a KMA key and a Discord connection. A new instance set up outside Korea starts with `disasters` and `notices` off (see [Configuration Reference](https://github.com/kim0040/masamong2/wiki/Configuration-Reference#features)).
 
-- **Earthquakes**: checked every minute. By default magnitude 4.0+ in Korea and 7.0+ abroad, and "no impact in Korea" notices are not posted. Quakes within 72 hours and 150 km count as one event; the first post is edited to update it.
+- **Earthquakes**: checked every minute. By default magnitude 4.0+ in Korea and 7.0+ abroad, and "no impact in Korea" notices are not posted. Quakes within 72 hours and 150 km count as one event; the first post is edited to update it. When KMA corrects the magnitude or place after its first notice, the numbers in that post are corrected as well and it says what was reported at first. No new message is posted for that.
 - **Warnings** are checked every 5 minutes. The default level (1) delivers qualifying earthquakes in Korea and abroad. Each room can also follow regional alerts at levels 2–5. Sea areas additionally require the marine switch. If the same hazard rises in severity in the same area, one alert shows the previous and new levels. When a warning ends, the rooms that were told about that level get a lift.
 - **When a check fails**: if KMA does not answer, the next check comes a minute later (for warnings too, not after five). The Operations tab shows when earthquakes and warnings were last checked **successfully**. After 30 minutes without a success, the home page lists it under "Needs attention" and the operators get a DM, and one more DM says when the checks work again. Earthquakes from the gap (up to three days) and warnings still in force are posted then.
 - When first turned on, that moment is the starting point; old news is not posted in a burst.
-- **Switching**: in the console under **Tools → Disaster alerts → Operations** (all, warnings, marine, magnitude thresholds). Set each room’s alert switch and area levels on its **Replies** tab, which also shows whether each saved area matches one seen in KMA warnings. [Level guide and configuration example](https://github.com/kim0040/masamong2/wiki/Configuration-Reference#disaster_alerts). The status (`disasters.alerts`) shows why it is idle (off, no KMA key, Discord not connected, no room to post in).
+- **Switching**: in the console under **Tools → Disaster alerts → Operations** (all, warnings, marine, magnitude thresholds). Set each room’s alert switch and area levels on its **Replies & persona** tab, which also shows whether each saved area matches one seen in KMA warnings. [Level guide and configuration example](https://github.com/kim0040/masamong2/wiki/Configuration-Reference#disaster_alerts). The status (`disasters.alerts`) shows why it is idle (off, no KMA key, Discord not connected, no room to post in).
 
 Personal features (fortune, notices) are tuned with `tools.<id>.defaults` (e.g. the daily fortune limit `daily_limit`, how early the morning briefing is prepared `lead_min`, how often notices are collected `collect_every_hours`, the per-site pause `host_interval_ms`). The boards to collect are data, not code: copy the default catalog (`internal/features/notices/catalog.json`) to `<data-root>/notices/catalog.json` and add or change boards there.
 
@@ -119,7 +158,7 @@ Posting stock prices or exchange rates in a room many people read may count as "
 
 ## Testing and defaults in the console
 
-The **Test** tab and **Settings → Default parameters** on each tool's page show a form of the inputs that tool takes (the list comes from the server's tool definitions in `internal/tools`). Switch to **Raw JSON** when you need it; **Insert example** fills in an example in the tool's format.
+The **Test** tab and **Settings → Default parameters** on each tool's page show a form of the inputs that tool takes (the list comes from the server's tool definitions in `internal/tools`). Switch to **Enter JSON instead** when you need it; **Insert an example** fills in an example in the tool's format.
 
 ## Turning tools on and off
 
@@ -208,6 +247,6 @@ Built-in guardrails:
 - Parameter values are URL-encoded, and template variables (`{variable}`) that were not declared are rejected when the config loads.
 - The credential (`credential_ref`) never appears in logs or in error messages shown in chat.
 - **A successful response is scrubbed too.** If the API echoes the credential back (in a value, a key or an array, raw, URL-encoded, base64, or JSON/Unicode-escaped), it is removed before the text goes to the model, the chat or the history. This catches the credential itself in those forms, not data the remote service has changed in another way, so for an API that returns authentication or debug fields, keep only the fields you need with `pick`.
-- Credentials shorter than 8 characters are not scrubbed because replacing such a short string could corrupt ordinary response text; the operator gets a warning in the log. Use a longer API key.
+- A key shorter than 8 characters cannot be removed from the answers safely, so a tool with such a key does not call its service: whoever asked is told that the key is too short, and the log says so too. Use a longer key.
 
-Check a custom tool before using it from the console's **Tools → Test** tab or the CLI (`masamong tools test --id lotto.latest --input '{"round":1}'`; in PowerShell, which can strip the quotes, use `--input-file query.json`, see [CLI commands](https://github.com/kim0040/masamong2/wiki/CLI-Commands#json-input-and-powershell)). Test runs count toward the limits too.
+Check a custom tool before using it on the **Test** tab of its page in the console or with the CLI (`masamong tools test --id lotto.latest --input '{"round":1}'`; in PowerShell, which can strip the quotes, use `--input-file query.json`, see [CLI commands](https://github.com/kim0040/masamong2/wiki/CLI-Commands#json-input-and-powershell)). Test runs count toward the limits too.

@@ -28,16 +28,16 @@ Automated checks use a fake Discord and fake models. Problems that only real Dis
 1. Create a test application and bot in the Discord Developer Portal and turn on **Message Content Intent**.
 2. Start an isolated test instance with `./start-test.command --reset` (data in `~/.masamong-try`). On Windows: `powershell -ExecutionPolicy Bypass -File .\start-test.ps1 -Reset` (data in `%USERPROFILE%\.masamong-try`).
 3. In setup, enter an OpenRouter key and the test bot's token; the console checks the key for real right away.
-4. Invite the bot to a test server, approve it under **Servers & rooms → Server approval**, and turn on replies and memory collection in the rooms you will use.
+4. Invite the bot to a test server, approve it under **Servers & rooms → Servers**, and turn on replies and memory collection in the rooms you will use.
 5. Add your Discord ID as an operator under **People & access**, and check that **Operator alerts → Send a test alert** arrives as a DM.
-6. Set a small **monthly budget** under settings (e.g. $5).
+6. Set a small monthly budget (e.g. $5) under **Stats & costs → Costs & limits**.
 
 ### Every day (5 minutes)
 
 - Home notifications and operator DMs: anything new?
 - **Conversations**: error and no-reply rates. Is every no-reply explained (no mention, limit, pause, …)?
-- **Costs**: is the daily cost in the expected range?
-- **Logs → Uptime**: any crashes, and why?
+- **Stats & costs**: is the daily cost in the expected range?
+- **Logs & diagnostics → Uptime**: any crashes, and why?
 
 ### Things to try on purpose
 
@@ -63,6 +63,22 @@ Ask 50+ questions people would really ask in the **Answer lab** and mark each re
 - Every problem in the notification list also arrived as an operator DM
 - Daily cost within the budget
 
+### Installing on real systems
+
+Before a release, on computers that have no Masamong yet (the update row: on one that has the previous version). Run the install lines as a normal user.
+
+| Check | How | Expected |
+|---|---|---|
+| One line on Windows | Paste the line from [Installation](https://github.com/kim0040/masamong2/wiki/Installation#quick-install) into PowerShell | Installs without administrator rights, the setup page opens, `masamong open` works in the same window |
+| One line on a Mac | The same in Terminal | The setup page opens; `~/.local/bin/masamong open` works in the same window |
+| One line on a Linux desktop | The same in a terminal | The setup page opens; Masamong is in the applications menu |
+| One line on a server | Over SSH: the line, `start`, `autostart on`; log out; then `masamong connect` from another computer | The bot is still running, and the console of the server opens, signed in |
+| The ZIP with a double-click | Download the Windows ZIP with a browser, Extract All, double-click **Install Masamong** | Windows may ask first (**Run**, or **More info** and then **Run anyway**). Then it installs and the setup page opens |
+| Start menu entry and small Mac app | Click each | The console opens, signed in |
+| Restart and login | Turn on start at login, restart the computer, log in | The bot is back and no window stays open |
+| Update with the line | Run the install line over the previous version while the bot runs | The bot comes back with the new version; settings and memory are there |
+| Removal | Run the removal line from [Installation](https://github.com/kim0040/masamong2/wiki/Installation#remove-masamong-completely) | Programs, menu entry or app and PATH entry are gone; the data folder stays and the script says where it is |
+
 ## 3. Tag and release
 
 1. Pick the version (`vMAJOR.MINOR.PATCH`). A change that migrates settings or data by itself bumps at least MINOR; one that needs a manual migration bumps MAJOR.
@@ -76,7 +92,7 @@ Ask 50+ questions people would really ask in the **Answer lab** and mark each re
 
 ## 4. Upgrading the real instance, and going back
 
-1. **Back up first**: Maintenance → Backup (or `masamong backup create`) → verify.
+1. **Back up first**: Maintenance → Backups (or `masamong backup create`) → verify.
 2. **Maintenance → Update now** (or run the new version's install script → `masamong restart`) → `masamong doctor`.
 3. Check there are no new notifications on Home and that the bot answers in a test room.
 4. After the install script, wait until the backup list shows the backup of kind *New version*. The new version makes it while it runs, and the upgrade is not finished before that.
@@ -90,9 +106,9 @@ The database only migrates forward at start (there is no reverse conversion). To
 | Item | Status |
 |---|---|
 | Code signing and notarization | Not done (on hold by the operator); first-launch warning help instead |
-| New version notice, update from the console | Built. Checked against a local fake release server: 0.2.0 → 0.3.0 installed, restarted and backed up (2026-10-02). The first public release is v1.0.0 (2026-11-02); the real in-console update is still to be tried on the next release |
+| New version notice, update from the console | Built. On 2026-12-24 an empty Debian 13 with v1.11.1 found v1.12.2 on GitHub and updated itself with the action behind **Update now**: checked, backed up, installed and restarted. Before that against a local fake release server (2026-10-02). Not tried: the same on Windows and macOS |
 | Human-reviewed evaluation set | The tooling exists (lab verdicts → evaluation run); no reviewed questions yet |
-| Installing on real machines | macOS by hand. Windows: `install.ps1` install and uninstall from a clone ran on Windows 10 on 2026-10-05 (including the user PATH being restored exactly), and CI smoke-tests the release ZIP; `install.ps1`'s live download from GitHub Releases and an in-console update on a real Windows machine have not been run. Linux up to CI's install simulation |
+| Installing on real machines | Tried on 2026-12-24 on the way a newcomer goes, with v1.12.2 installed first and v1.13.0 on top. Windows Server 2025 (GitHub's machine): the install line, the ZIP with a double-click on Install Masamong and Windows' question before it, an update while two bots run, the Start menu entry, a backup, the complete removal. macOS (GitHub's machine): the same with the archive and the app in Applications. Empty Debian 13 (with and without polkit) and Ubuntu 24.04: the README's lines for a server, a restart of the computer, `masamong connect` from another one, restoring a backup, the removal. Empty Fedora and Alpine: the install line and the removal. Not tried: a home computer where SmartScreen's large window or an antivirus program steps in, and Windows on ARM |
 | Discord | Running on real servers around the clock since 2026-10-13, which covers the everyday paths. Failure paths such as gateway resume and startup retry are covered only by tests with an injected session. [Backlog](https://github.com/kim0040/masamong2/blob/main/docs/BACKLOG.md) item 1 lists what to check with a test bot |
 | Weather, market and search tools | Open-Meteo (weather) and Jina Reader (link reading) checked with real calls. KMA, Finnhub, ExchangeRate-API, Linkup and Kakao (search, places) checked with real keys in the 2026-10-01 usage scenarios (`TestLiveScenarios`, 52 scenarios). On 2026-10-15 Linkup, Exa, Kakao and TinyFish were called with real keys in every search depth and the news topic (scheduled news task included, `TestLiveScheduledTask`). Tavily, Serper and Brave tested against their documented response formats only |
 | Gemini and OpenAI | Gemini checked end to end with a real key (recommended models, indexing, search, replies, tool planning, pictures): `MASAMONG_LIVE_GEMINI_KEY_FILE=… go test ./internal/application -run TestLiveGemini`. OpenAI tested against the official format only |
